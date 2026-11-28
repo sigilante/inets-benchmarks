@@ -5,9 +5,8 @@ row is a table of rules, a net, how to reduce it, and what the result must be: w
 stops, how many interactions it takes, and the net that is left. Rows come from the
 literature where possible, each keyed to the page and figure it is taken from.
 
-The engine checked today is [inets](https://github.com/sigilante/inets) (0.1.3 or later,
-below 0.2). `bench/nettext.py` uses two of its internals (the tokenizer and the kind of a
-free port's node), so a new inets release may need it changed.
+The engine checked today is [inets](https://github.com/sigilante/inets) (0.1.4 or later,
+below 0.2). Nets are read, written back and compared with `inets.text`.
 
 ## Families
 
@@ -26,8 +25,6 @@ free port's node), so a new inets release may need it changed.
 - `tables/<family>/*.rules`: the interaction systems, in the inets table format. Comments
   quote each rule as the source prints it.
 - `manifests/<family>.jsonl`: one row per line.
-- `bench/nettext.py`: nets as text (below), and a check that two nets are the same up to the
-  numbering of their nodes.
 - `bench/check.py`: runs every row and compares it with what is expected.
 - `docs/`: transcriptions of the sources, with every uncertain reading marked.
 

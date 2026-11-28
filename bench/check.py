@@ -3,7 +3,7 @@
     python3 -m bench.check                 # every family
     python3 -m bench.check L90             # one family
 
-A row says which table to load, the net as equations (bench/nettext.py), how to reduce it,
+A row says which table to load, the net as equations (inets.text), how to reduce it,
 and what to expect: why it stops, how many interactions, the counts by rule where the
 table counts them, and the net left, written back as equations. A field left out of
 ``expect`` is not checked. Exits 1 if any row fails, raises an error, or no row runs.
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import inets
 
-from .nettext import build, same, show
+from inets.text import read as build, same, write as show
 
 ROOT = Path(__file__).resolve().parent.parent
 _TABLES = {}
