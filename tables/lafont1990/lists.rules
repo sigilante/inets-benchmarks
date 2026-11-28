@@ -1,0 +1,20 @@
+# Lists and Append, from Lafont, "Interaction Nets", POPL 1990: drawn on pp. 95-96, given as
+# text in figure 9 (p. 105). Signs are the paper's polarities. Append's auxiliary ports are
+# (second list, result); its principal port takes the first list. P, O and L are atoms, the
+# letters of the paper's examples, and take part in no rule.
+
+agent P      +
+agent O      +
+agent L      +
+agent Cons   + - -       # Cons : list+ ; atom-, list-
+agent Nil    +
+agent Append - - +       # Append : list- ; list-, list+
+
+# Cons [x, Append(v, t)] )( Append [v, Cons(x, t)]
+rule Append (v w) >< Cons (x u)
+  => u = Append (v t); w = Cons (x t)
+  count append
+# Nil )( Append [v, v]
+rule Append (v w) >< Nil
+  => w = v
+  count append

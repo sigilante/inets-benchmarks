@@ -1,0 +1,23 @@
+# Difference-lists, from Lafont, "Interaction Nets", POPL 1990: figure 4 (p. 99) draws the
+# rules, figure 10 (p. 106) gives them as text. A difference-list Diff (front hole) is a list
+# whose last tail is the hole; D_append joins two in constant time. Signs are the paper's.
+# Open's auxiliary ports are in the order figure 10 declares them, which is not the order
+# figure 4 draws them in (see the catalogue).
+
+agent P        +
+agent O        +
+agent L        +
+agent Cons     + - -
+agent Nil      +
+agent Diff     + - +             # Diff : d_list+ ; {list-, list+}
+agent D_append - - +             # D_append : d_list- ; d_list-, d_list+
+agent Open     - - +             # Open : d_list- ; list-, list+
+
+# Diff [x, y] )( D_append [Open(t, y), Diff(x, t)]   (figure 4, left)
+rule D_append (v w) >< Diff (x y)
+  => w = Diff (x t); v = Open (t y)
+  count d_append
+# Diff [x, y] )( Open [y, x]   (figure 4, right)
+rule Open (a b) >< Diff (x y)
+  => b = x; a = y
+  count open

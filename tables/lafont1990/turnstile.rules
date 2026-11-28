@@ -1,0 +1,10 @@
+# The turnstile, from Lafont, "Interaction Nets", POPL 1990, figure 3 (p. 98): one rule whose
+# right-hand side has the shape of its left, so a net of a Turn and two Stiles never stops.
+# The paper gives these agents no types, so this table has no signs.
+
+agent Turn  1
+agent Stile 0
+
+rule Turn (x) >< Stile
+  => x = Turn (s); s = Stile
+  count turn

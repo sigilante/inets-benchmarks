@@ -1,0 +1,21 @@
+# Parsing Polish notation, from Lafont, "Interaction Nets", POPL 1990: figure 5 (p. 99) draws
+# the rules, figure 11 (p. 106) gives them as text. A stream of symbols + and 1 is parsed into
+# a tree of Plus and One. The table reader does not take + and 1 as agent names in rules, so
+# the stream's symbols are called plus and one here; the paper's tree agents keep their names.
+# Signs are the paper's. The check reports Parse >< Plus and Parse >< One as missing: the
+# paper's types (stream and tree) rule those pairs out, and inets's signs do not see types.
+
+agent plus  + -          # + : stream+ ; stream-
+agent one   + -          # 1 : stream+ ; stream-
+agent Plus  + - -        # Plus : tree+ ; tree-, tree-
+agent One   +
+agent Parse - + +        # Parse : stream- ; {tree+, stream+}
+
+# + [Parse(v, Parse(w, y))] )( Parse [Plus(v, w), y]
+rule Parse (u y) >< plus (x)
+  => u = Plus (v w); x = Parse (v s); s = Parse (w y)
+  count parse
+# 1 [x] )( Parse [One, x]
+rule Parse (u y) >< one (x)
+  => u = One; y = x
+  count parse
