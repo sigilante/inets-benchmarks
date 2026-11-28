@@ -5,7 +5,9 @@ row is a table of rules, a net, how to reduce it, and what the result must be: w
 stops, how many interactions it takes, and the net that is left. Rows come from the
 literature where possible, each keyed to the page and figure it is taken from.
 
-The engine checked today is [inets](https://github.com/sigilante/inets) (0.1.3 or later).
+The engine checked today is [inets](https://github.com/sigilante/inets) (0.1.3 or later,
+below 0.2). `bench/nettext.py` uses two of its internals (the tokenizer and the kind of a
+free port's node), so a new inets release may need it changed.
 
 ## Families
 
@@ -44,7 +46,9 @@ The engine checked today is [inets](https://github.com/sigilante/inets) (0.1.3 o
   `Add (one z)` is an agent and stands for its principal port, with its auxiliary ports in
   brackets in the table's order. A name used twice is a wire, and a name used once is a
   free port. `y = x`, with each name used nowhere else, is two free ports joined to each
-  other.
+  other. A name used more than twice is refused, and a name that is also an agent's is read
+  as the agent. A name is a letter or `_` followed by letters, digits, `_` or `.`; there
+  are no primes, so the paper's `y'` and `y''` are written `y1` and `y2`.
 - **`schedule`** is `stack` (the default), `queue`, `random`, `rounds`, or `need PORT`:
   reduction by need for the free port named PORT, in a table with signs. **`cap`** stops a run
   after that many interactions; it defaults to 1,000,000.
@@ -55,10 +59,13 @@ The engine checked today is [inets](https://github.com/sigilante/inets) (0.1.3 o
   - `net`: the net left, in the same text form, compared up to the numbering of its nodes.
 
   Fields left out are not checked.
-- **`expect_src`** says where each expectation comes from:
+- **`expect_src`** says where an expectation comes from. Each value begins with one of
+  these words, and may go on, after a colon, to say how:
   - `paper`: printed or drawn in the source;
-  - `hand`: worked out by hand, with how;
+  - `hand`: worked out by hand;
   - `inets`: a fact about inets's representation, said where it differs from the paper.
+
+  A field of `expect` with no entry here was worked out by hand from the rules.
 
 ## Family L90: Lafont's *Interaction Nets* (1990)
 
@@ -81,8 +88,13 @@ second. The turnstile has no types in the paper, so its table has no signs. The 
 reader does not take `+` and `1` as agent names in rules, so the parser's stream symbols
 are `plus` and `one`.
 
-`inets check` reports missing rules for some pairs, such as Append meeting an atom, or Parse
-meeting a tree. The paper's types rule these pairs out, and inets's signs do not see types.
+`inets check` reports missing rules for some pairs:
+- `lists.rules`: Append meeting an atom;
+- `difflists.rules`: D_append and Open meeting a list, an atom or Nil;
+- `parse.rules`: Parse meeting a tree.
+
+The paper's types rule these pairs out, and inets's signs do not see types. The turnstile
+has no types, and has no rule for two Turns or two Stiles; the paper gives none.
 
 Rows from the paper's own examples:
 - **`l90.turnstile`**: figure 3's infinite computation. After 1,000 steps the net is the one

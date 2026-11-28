@@ -6,7 +6,7 @@
 A row says which table to load, the net as equations (bench/nettext.py), how to reduce it,
 and what to expect: why it stops, how many interactions, the counts by rule where the
 table counts them, and the net left, written back as equations. A field left out of
-``expect`` is not checked. Exits 1 if any row fails.
+``expect`` is not checked. Exits 1 if any row fails, raises an error, or no row runs.
 """
 
 import json
@@ -78,7 +78,10 @@ def main(argv):
     failed = total = 0
     for row in rows(set(argv) or None):
         total += 1
-        wrong = check(row)
+        try:
+            wrong = check(row)
+        except Exception as e:  # a row that cannot be built or run fails; the rest still run
+            wrong = [f"{type(e).__name__}: {e}"]
         if wrong:
             failed += 1
             print(f"FAIL {row['id']}")
@@ -87,7 +90,9 @@ def main(argv):
         else:
             print(f"ok   {row['id']}")
     print(f"{total - failed} of {total} rows passed")
-    return 1 if failed else 0
+    if not total:
+        print("no rows: is the family named right?")
+    return 1 if failed or not total else 0
 
 
 if __name__ == "__main__":

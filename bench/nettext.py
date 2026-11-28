@@ -1,6 +1,6 @@
 """Nets as text: equations between ports, as on the right-hand side of a rule.
 
-    Add (z one) = S (S (0)) ; one = S (0)
+    Add (one z) = S (S (0)) ; one = S (0)
 
 ``Add (z one)`` is a node and stands for its principal port; its auxiliary ports are given
 in brackets, left to right. A name that is not an agent is a wire if it occurs twice and a
@@ -8,8 +8,11 @@ free port if it occurs once. An agent with a parameter takes it after its name: 
 Equations are separated by ``;`` or new lines. ``y = x``, with each name occurring
 nowhere else, is two free ports joined to each other.
 
-``build`` is the inets kernel's reader (inets/kernel/src/inets_kernel/session.py), copied
-here until it moves into the inets library. ``show`` writes a net back in the same form,
+A name used more than twice is refused. A name that is also an agent's is read as the
+agent. ``build`` is ``Session.build`` from the inets kernel
+(inets/kernel/src/inets_kernel/session.py, as of inets commit 6ff02b6), copied here until it
+moves into the inets library. Like it, this module uses two of inets's internals: the
+tokenizer ``inets.system.tokens`` and ``inets.net._FREE``, the kind of a free port's node. ``show`` writes a net back in the same form,
 so a result can be compared with an expected one as text.
 """
 
@@ -105,7 +108,9 @@ def build(system, text):
 def show(net, free):
     """The net as equations, read from its free ports in order of name, then from what is
     left. Trees hanging from a free port print as one term; any other joining of two ports
-    is a wire named ``w1``, ``w2``, ... in the order met. An empty net is ``""``."""
+    is a wire named ``w1``, ``w2``, ... in the order met, skipping the free ports' names.
+    An empty net is ``""``. A port joined to nothing cannot be written, and raises
+    :class:`NetTextError`."""
     name_of = {p.node: name for name, p in free.items()}
     visited, wires, done_free = set(), {}, set()
 
@@ -119,7 +124,9 @@ def show(net, free):
         return head + " (" + " ".join(follow(inets.Port(n, i)) for i in range(1, arity + 1)) + ")"
 
     def follow(p):
-        q = net.link[p]
+        q = net.link.get(p)
+        if q is None:
+            raise NetTextError(f"port {p.index} of node {p.node} ({net.kind[p.node]}) is joined to nothing")
         if net.kind[q.node] == _FREE:
             done_free.add(q.node)
             return name_of[q.node]
@@ -127,13 +134,18 @@ def show(net, free):
             return node(q.node)
         key = frozenset((p, q))
         if key not in wires:
-            wires[key] = f"w{len(wires) + 1}"
+            k = len(wires) + 1
+            while f"w{k}" in free or f"w{k}" in wires.values():
+                k += 1
+            wires[key] = f"w{k}"
         return wires[key]
 
     lines = []
     for name in sorted(free):
         p = free[name]
-        q = net.link[p]
+        q = net.link.get(p)
+        if q is None:
+            raise NetTextError(f"the free port {name} is joined to nothing")
         if p.node in done_free or (net.kind[q.node] != _FREE and q.index != 0):
             continue  # joined to an auxiliary port: it is named where that node is written
         done_free.add(p.node)
@@ -152,54 +164,86 @@ def show(net, free):
 def same(a, free_a, b, free_b):
     """Whether two nets are the same up to the numbering of their nodes: a one-to-one map
     of nodes that keeps agents, parameters, free ports' names and every wire, port for
-    port. Searches by backtracking from the free ports, so it is meant for small nets."""
+    port.
+
+    A node's ports are numbered, so once one node of a connected piece is matched, every
+    node joined to it is matched too, port by port. The part reached from the free ports is
+    therefore matched by following wires from them; what is left is closed pieces, and two
+    nets are the same if those are the same pieces, as many times each. A closed piece is
+    compared by a canonical form: of the walks from each of its nodes, the least. This
+    takes time quadratic in the size of the largest closed piece."""
     if set(free_a) != set(free_b):
         return False
-    def nodes(net):
-        return sorted(n for n, k in net.kind.items() if k != _FREE)
+
     def label(net, n):
-        return net.kind[n], net.param.get(n)
-    na, nb = nodes(a), nodes(b)
-    if sorted(map(str, (label(a, n) for n in na))) != sorted(map(str, (label(b, n) for n in nb))):
-        return False
+        return str((net.kind[n], net.param.get(n)))
 
     def ports(net, n):
         k = net.kind[n]
         return 1 if k == _FREE else net.system.agents[k].arity + 1
 
-    def extend(m, start):
-        """Follow wires from the pairs in ``start``; the grown map, or None on a clash."""
-        m, used, todo = dict(m), set(m.values()), list(start)
-        while todo:
-            x, y = todo.pop()
-            for i in range(ports(a, x)):
-                p, q = a.link.get(inets.Port(x, i)), b.link.get(inets.Port(y, i))
-                if p is None or q is None:
-                    if p is not q:
-                        return None
-                    continue
-                if p.index != q.index or label(a, p.node) != label(b, q.node):
-                    return None
-                if p.node in m:
-                    if m[p.node] != q.node:
-                        return None
-                elif q.node in used:
-                    return None
-                else:
-                    m[p.node] = q.node
-                    used.add(q.node)
-                    todo.append((p.node, q.node))
-        return m
-
-    def search(m):
-        if m is None:
+    # Match by following wires from the free ports.
+    m, used = {}, set()
+    todo = [(free_a[k].node, free_b[k].node) for k in free_a]
+    for x, y in todo:
+        m[x] = y
+        used.add(y)
+    while todo:
+        x, y = todo.pop()
+        if label(a, x) != label(b, y):
             return False
-        rest = [n for n in na if n not in m]
-        if not rest:
-            return True
-        x, used = rest[0], set(m.values())
-        return any(search(extend({**m, x: y}, [(x, y)]))
-                   for y in nb if y not in used and label(b, y) == label(a, x))
+        for i in range(ports(a, x)):
+            p, q = a.link.get(inets.Port(x, i)), b.link.get(inets.Port(y, i))
+            if p is None or q is None:
+                if p is not q:
+                    return False
+                continue
+            if p.index != q.index:
+                return False
+            if p.node in m:
+                if m[p.node] != q.node:
+                    return False
+            elif q.node in used:
+                return False
+            else:
+                m[p.node] = q.node
+                used.add(q.node)
+                todo.append((p.node, q.node))
 
-    start = [(free_a[k].node, free_b[k].node) for k in free_a]
-    return search(extend(dict(start), start))
+    # Compare what is left, closed piece by closed piece.
+    def pieces(net, done):
+        left = {n for n in net.kind if n not in done}
+        out = []
+        while left:
+            piece, stack = set(), [min(left)]
+            while stack:
+                n = stack.pop()
+                if n in piece:
+                    continue
+                piece.add(n)
+                for i in range(ports(net, n)):
+                    q = net.link.get(inets.Port(n, i))
+                    if q is not None and q.node not in piece:
+                        stack.append(q.node)
+            left -= piece
+            out.append(min(walk(net, start) for start in piece))
+        return sorted(out)
+
+    def walk(net, start):
+        """The piece as seen from ``start``: its nodes in the order a breadth-first walk
+        meets them, each with its label and, port by port, the place in that order of the
+        node it is joined to and the port there."""
+        order, place = [start], {start: 0}
+        for n in order:
+            for i in range(ports(net, n)):
+                q = net.link.get(inets.Port(n, i))
+                if q is not None and q.node not in place:
+                    place[q.node] = len(order)
+                    order.append(q.node)
+        return tuple(
+            (label(net, n),) + tuple(
+                (-1, -1) if (q := net.link.get(inets.Port(n, i))) is None else (place[q.node], q.index)
+                for i in range(ports(net, n)))
+            for n in order)
+
+    return pieces(a, set(m)) == pieces(b, used)
